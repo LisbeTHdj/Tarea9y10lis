@@ -1,36 +1,54 @@
 <template>
-  <ion-app>
-    <ion-split-pane content-id="main-content">
-      <ion-menu content-id="main-content" type="overlay">
+  <IonApp>
+    <IonSplitPane contentId="main-content">
+      <ion-menu contentId="main-content" type="overlay">
         <ion-content>
           <ion-list id="inbox-list">
-            <ion-list-header>Inbox</ion-list-header>
-            <ion-note>hi@ionicframework.com</ion-note>
+            <ion-list-header>Control Migratorio</ion-list-header>
+            <ion-note>Agente de Campo 🇩🇴</ion-note>
 
             <ion-menu-toggle :auto-hide="false" v-for="(p, i) in appPages" :key="i">
-              <ion-item @click="selectedIndex = i" router-direction="root" :router-link="p.url" lines="none" :detail="false" class="hydrated" :class="{ selected: selectedIndex === i }">
-                <ion-icon aria-hidden="true" slot="start" :ios="p.iosIcon" :md="p.mdIcon"></ion-icon>
+              <ion-item
+                :router-link="p.url"
+                router-direction="root"
+                :class="{ selected: selectedIndex === i }"
+                @click="selectedIndex = i"
+                lines="none"
+                :detail="false"
+              >
+                <ion-icon aria-hidden="true" slot="start" :ios="p.iosIcon" :md="p.mdIcon" />
                 <ion-label>{{ p.title }}</ion-label>
               </ion-item>
             </ion-menu-toggle>
           </ion-list>
 
           <ion-list id="labels-list">
-            <ion-list-header>Labels</ion-list-header>
-
-            <ion-item v-for="(label, index) in labels" lines="none" :key="index">
-              <ion-icon aria-hidden="true" slot="start" :ios="bookmarkOutline" :md="bookmarkSharp"></ion-icon>
-              <ion-label>{{ label }}</ion-label>
+            <ion-list-header>Acciones</ion-list-header>
+            <ion-item @click="mostrarAlertaBorrar" lines="none" button>
+              <ion-icon aria-hidden="true" slot="start" :ios="trashOutline" :md="trashSharp"></ion-icon>
+              <ion-label color="danger">Borrar Todo</ion-label>
             </ion-item>
           </ion-list>
         </ion-content>
       </ion-menu>
+
       <ion-router-outlet id="main-content"></ion-router-outlet>
-    </ion-split-pane>
-  </ion-app>
+    </IonSplitPane>
+
+    <!-- Alert para confirmar borrado -->
+    <ion-alert
+      :is-open="mostrarAlert"
+      header="⚠️ Confirmar Borrado"
+      message="¿Está seguro que desea eliminar TODOS los registros? Esta acción no se puede deshacer."
+      :buttons="alertButtons"
+      @didDismiss="mostrarAlert = false"
+    ></ion-alert>
+  </IonApp>
 </template>
 
 <script setup lang="ts">
+import { ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import {
   IonApp,
   IonContent,
@@ -44,190 +62,148 @@ import {
   IonNote,
   IonRouterOutlet,
   IonSplitPane,
+  IonAlert,
+  toastController
 } from '@ionic/vue';
-import { ref } from 'vue';
 import {
-  archiveOutline,
-  archiveSharp,
-  bookmarkOutline,
-  bookmarkSharp,
-  heartOutline,
-  heartSharp,
-  mailOutline,
-  mailSharp,
-  paperPlaneOutline,
-  paperPlaneSharp,
+  homeOutline,
+  homeSharp,
+  addCircleOutline,
+  addCircleSharp,
+  listOutline,
+  listSharp,
+  informationCircleOutline,
+  informationCircleSharp,
   trashOutline,
-  trashSharp,
-  warningOutline,
-  warningSharp,
+  trashSharp
 } from 'ionicons/icons';
+import { DatabaseService } from './services/database.service';
 
+const route = useRoute();
 const selectedIndex = ref(0);
+const mostrarAlert = ref(false);
+
 const appPages = [
   {
-    title: 'Inbox',
-    url: '/folder/Inbox',
-    iosIcon: mailOutline,
-    mdIcon: mailSharp,
+    title: 'Inicio',
+    url: '/home',
+    iosIcon: homeOutline,
+    mdIcon: homeSharp
   },
   {
-    title: 'Outbox',
-    url: '/folder/Outbox',
-    iosIcon: paperPlaneOutline,
-    mdIcon: paperPlaneSharp,
+    title: 'Nuevo Registro',
+    url: '/registro',
+    iosIcon: addCircleOutline,
+    mdIcon: addCircleSharp
   },
   {
-    title: 'Favorites',
-    url: '/folder/Favorites',
-    iosIcon: heartOutline,
-    mdIcon: heartSharp,
+    title: 'Ver Registros',
+    url: '/listado',
+    iosIcon: listOutline,
+    mdIcon: listSharp
   },
   {
-    title: 'Archived',
-    url: '/folder/Archived',
-    iosIcon: archiveOutline,
-    mdIcon: archiveSharp,
-  },
-  {
-    title: 'Trash',
-    url: '/folder/Trash',
-    iosIcon: trashOutline,
-    mdIcon: trashSharp,
-  },
-  {
-    title: 'Spam',
-    url: '/folder/Spam',
-    iosIcon: warningOutline,
-    mdIcon: warningSharp,
-  },
+    title: 'Acerca de',
+    url: '/acerca',
+    iosIcon: informationCircleOutline,
+    mdIcon: informationCircleSharp
+  }
 ];
-const labels = ['Family', 'Friends', 'Notes', 'Work', 'Travel', 'Reminders'];
 
-const path = window.location.pathname.split('folder/')[1];
-if (path !== undefined) {
-  selectedIndex.value = appPages.findIndex((page) => page.title.toLowerCase() === path.toLowerCase());
-}
+const alertButtons = [
+  {
+    text: 'Cancelar',
+    role: 'cancel'
+  },
+  {
+    text: 'Borrar Todo',
+    role: 'confirm',
+    handler: () => {
+      borrarTodo();
+    }
+  }
+];
+
+const mostrarAlertaBorrar = () => {
+  mostrarAlert.value = true;
+};
+
+const borrarTodo = async () => {
+  try {
+    await DatabaseService.clearAll();
+    const toast = await toastController.create({
+      message: '✅ Todos los registros han sido eliminados',
+      duration: 3000,
+      color: 'success'
+    });
+    await toast.present();
+  } catch (error) {
+    const toast = await toastController.create({
+      message: '❌ Error al borrar los registros',
+      duration: 3000,
+      color: 'danger'
+    });
+    await toast.present();
+  }
+};
+
+// Detecta ruta actual y actualiza el índice del menú
+watch(
+  () => route.path,
+  (newPath) => {
+    const foundIndex = appPages.findIndex((page) => newPath.startsWith(page.url));
+    selectedIndex.value = foundIndex !== -1 ? foundIndex : 0;
+  },
+  { immediate: true }
+);
 </script>
 
 <style scoped>
 ion-menu ion-content {
   --background: var(--ion-item-background, var(--ion-background-color, #fff));
+  padding: 20px 8px;
 }
 
-ion-menu.md ion-content {
-  --padding-start: 8px;
-  --padding-end: 8px;
-  --padding-top: 20px;
-  --padding-bottom: 20px;
-}
-
-ion-menu.md ion-list {
+ion-list#inbox-list {
+  border-bottom: 1px solid var(--ion-color-step-150, #d7d8da);
   padding: 20px 0;
 }
 
-ion-menu.md ion-note {
-  margin-bottom: 30px;
-}
-
-ion-menu.md ion-list-header,
-ion-menu.md ion-note {
+ion-list#inbox-list ion-list-header {
+  font-size: 22px;
+  font-weight: 600;
+  min-height: 20px;
   padding-left: 10px;
 }
 
-ion-menu.md ion-list#inbox-list {
-  border-bottom: 1px solid var(--ion-background-color-step-150, #d7d8da);
-}
-
-ion-menu.md ion-list#inbox-list ion-list-header {
-  font-size: 22px;
-  font-weight: 600;
-
-  min-height: 20px;
-}
-
-ion-menu.md ion-list#labels-list ion-list-header {
+ion-list#labels-list ion-list-header {
   font-size: 16px;
-
   margin-bottom: 18px;
-
   color: #757575;
-
   min-height: 26px;
+  padding-left: 10px;
 }
 
-ion-menu.md ion-item {
+ion-item {
   --padding-start: 10px;
   --padding-end: 10px;
   border-radius: 4px;
 }
 
-ion-menu.md ion-item.selected {
+ion-item.selected {
   --background: rgba(var(--ion-color-primary-rgb), 0.14);
+  --color: var(--ion-color-primary);
 }
 
-ion-menu.md ion-item.selected ion-icon {
+ion-item.selected ion-icon {
   color: var(--ion-color-primary);
 }
 
-ion-menu.md ion-item ion-icon {
+ion-item ion-icon {
   color: #616e7e;
 }
 
-ion-menu.md ion-item ion-label {
+ion-item ion-label {
   font-weight: 500;
-}
-
-ion-menu.ios ion-content {
-  --padding-bottom: 20px;
-}
-
-ion-menu.ios ion-list {
-  padding: 20px 0 0 0;
-}
-
-ion-menu.ios ion-note {
-  line-height: 24px;
-  margin-bottom: 20px;
-}
-
-ion-menu.ios ion-item {
-  --padding-start: 16px;
-  --padding-end: 16px;
-  --min-height: 50px;
-}
-
-ion-menu.ios ion-item.selected ion-icon {
-  color: var(--ion-color-primary);
-}
-
-ion-menu.ios ion-item ion-icon {
-  font-size: 24px;
-  color: #73849a;
-}
-
-ion-menu.ios ion-list#labels-list ion-list-header {
-  margin-bottom: 8px;
-}
-
-ion-menu.ios ion-list-header,
-ion-menu.ios ion-note {
-  padding-left: 16px;
-  padding-right: 16px;
-}
-
-ion-menu.ios ion-note {
-  margin-bottom: 8px;
-}
-
-ion-note {
-  display: inline-block;
-  font-size: 16px;
-
-  color: var(--ion-color-medium-shade);
-}
-
-ion-item.selected {
-  --color: var(--ion-color-primary);
 }
 </style>

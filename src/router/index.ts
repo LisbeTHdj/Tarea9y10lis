@@ -3,18 +3,34 @@ import { RouteRecordRaw } from 'vue-router';
 
 const routes: Array<RouteRecordRaw> = [
   {
-    path: '',
-    redirect: '/folder/Inbox'
+    path: '/',
+    redirect: '/home'
   },
   {
-    path: '/folder/:id',
-    component: () => import ('../views/FolderPage.vue')
+    path: '/home',
+    component: () => import('../views/HomePage.vue')
+  },
+  {
+    path: '/registro',
+    component: () => import('../views/RegistroPage.vue')
+  },
+  {
+    path: '/listado',
+    component: () => import('../views/ListadoPage.vue')
+  },
+  {
+    path: '/detalle/:id',
+    component: () => import('../views/DetallePage.vue')
+  },
+  {
+    path: '/acerca',
+    component: () => import('../views/AcercaPage.vue')
   }
-]
+];
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes
-})
+});
 
-export default router
+export default router;
